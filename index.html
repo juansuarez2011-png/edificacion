@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Visualizador 3D MEP - Ambrosio I (Fachada PDF · PB + 3 Pisos)</title>
+    <title>Visualizador 3D MEP - Ambrosio I (Móvil, Tablet y PC)</title>
     <!-- Tailwind CSS para el diseño moderno de la interfaz -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Fuente Inter para mayor legibilidad -->
@@ -48,12 +48,21 @@
         .layer-checkbox:checked + div {
             border-color: currentColor;
         }
+            #canvas-container, #canvas-container canvas {
+            touch-action: none;
+        }
+        @media (max-width: 767px) {
+            aside.panel-collapsed #panel-body,
+            aside.panel-collapsed > div.h-44 {
+                display: none;
+            }
+        }
     </style>
 </head>
-<body class="flex h-screen w-screen overflow-hidden select-none">
+<body class="flex flex-col md:flex-row min-h-screen md:h-screen w-full md:w-screen overflow-x-hidden md:overflow-hidden select-none">
 
     <!-- Panel de Control Lateral (Diseñado para Escritorio) -->
-    <aside class="w-96 flex-shrink-0 bg-slate-900 border-r border-slate-700/80 flex flex-col z-10 shadow-2xl">
+    <aside id="sidebar-panel" class="w-full md:w-80 lg:w-96 flex-shrink-0 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-700/80 flex flex-col z-20 shadow-2xl max-h-[46vh] md:max-h-full transition-all">
         <!-- Encabezado -->
         <div class="p-5 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between">
             <div>
@@ -63,14 +72,19 @@
                 </h1>
                 <p class="text-xs text-slate-400 mt-0.5">Ambrosio I · Fachada PDF · PB + 3 Pisos</p>
             </div>
-            <div class="text-right">
-                <span class="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">Tiempo Activo</span>
-                <span id="live-timer" class="font-mono-code text-sm font-semibold text-cyan-400">00:00:00</span>
+            <div class="flex items-center gap-3">
+                <div class="text-right">
+                    <span class="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">Tiempo Activo</span>
+                    <span id="live-timer" class="font-mono-code text-sm font-semibold text-cyan-400">00:00:00</span>
+                </div>
+                <button id="toggle-drawer-btn" type="button" class="md:hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-slate-200">
+                    Panel
+                </button>
             </div>
         </div>
 
         <!-- Contenido Desplazable del Panel -->
-        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+        <div id="panel-body" class="flex-1 overflow-y-auto p-4 md:p-5 space-y-5 md:space-y-6">
 
             <!-- Sección: Gestión de Archivos y Proyecto -->
             <section class="space-y-3">
@@ -187,11 +201,11 @@
     </aside>
 
     <!-- Área Principal del Lienzo 3D -->
-    <main class="flex-1 relative bg-slate-950 overflow-hidden">
+    <main class="flex-1 relative bg-slate-950 overflow-hidden min-h-[54vh] md:min-h-0">
         <!-- Contenedor Three.js -->
         
         <!-- Resumen Presupuestario 1 Torre (presupuesto1.xlsx) -->
-        <div class="absolute top-4 left-4 z-10 bg-slate-900/85 backdrop-blur-md border border-slate-700/70 rounded-xl px-4 py-3 shadow-2xl text-xs space-y-1.5 max-w-sm">
+        <div class="absolute top-3 left-3 right-3 sm:right-auto sm:top-4 sm:left-4 z-10 bg-slate-900/90 backdrop-blur-md border border-slate-700/70 rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 shadow-2xl text-[11px] sm:text-xs space-y-1.5 sm:max-w-sm">
             <div class="flex items-center justify-between gap-4">
                 <span class="font-semibold text-white">Torre 1 (16 Aptos · PB+3)</span>
                 <span class="font-mono-code text-[11px] text-amber-300">IVA 16%</span>
@@ -210,7 +224,7 @@
         <div id="canvas-container"></div>
 
         <!-- Etiqueta flotante de controles -->
-        <div class="absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-md border border-slate-700/60 px-4 py-2 rounded-lg text-xs text-slate-300 pointer-events-none flex items-center gap-4 shadow-xl">
+        <div class="hidden sm:flex absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-md border border-slate-700/60 px-3.5 py-2 rounded-lg text-xs text-slate-300 pointer-events-none items-center gap-3 lg:gap-4 shadow-xl">
             <span><strong class="text-white">Click Izq + Arrastrar:</strong> Rotar</span>
             <span class="text-slate-600">|</span>
             <span><strong class="text-white">Rueda:</strong> Zoom</span>
@@ -937,10 +951,22 @@
             });
         }
 
-        // Inicio de la aplicación cuando carga la ventana
+        function setupResponsiveDrawer() {
+            const btn = document.getElementById('toggle-drawer-btn');
+            const aside = document.getElementById('sidebar-panel');
+            if (!btn || !aside) return;
+
+            btn.addEventListener('click', () => {
+                aside.classList.toggle('panel-collapsed');
+                setTimeout(onWindowResize, 80);
+            });
+        }
+
+                // Inicio de la aplicación cuando carga la ventana
         window.onload = () => {
             startLiveTimer();
             setupUIEvents();
+            setupResponsiveDrawer();
             init3D();
         };
     </script>
