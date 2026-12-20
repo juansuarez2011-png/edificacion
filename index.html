@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador 3D MEP - Ambrosio I (Fachada PDF · PB + 3 Pisos)</title>
+    <!-- Tailwind CSS para el diseño moderno de la interfaz -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fuente Inter para mayor legibilidad -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Three.js y OrbitControls desde CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Scrollbar personalizada para la consola de logs */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+        /* Estilo personalizado para checkboxes */
+        .layer-checkbox:checked + div .toggle-dot {
+            transform: translateX(100%);
+        }
+        .layer-checkbox:checked + div {
+            border-color: currentColor;
+        }
+    </style>
+</head>
+<body class="flex h-screen w-screen overflow-hidden select-none">
+
+    <!-- Panel de Control Lateral (Diseñado para Escritorio) -->
+    <aside class="w-96 flex-shrink-0 bg-slate-900 border-r border-slate-700/80 flex flex-col z-10 shadow-2xl">
+        <!-- Encabezado -->
+        <div class="p-5 border-b border-slate-800 bg-slate-900/90 flex items-center justify-between">
+            <div>
+                <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                    MEP Studio 3D
+                </h1>
+                <p class="text-xs text-slate-400 mt-0.5">Ambrosio I · Fachada PDF · PB + 3 Pisos</p>
+            </div>
+            <div class="text-right">
+                <span class="text-[10px] uppercase tracking-wider text-slate-500 block font-semibold">Tiempo Activo</span>
+                <span id="live-timer" class="font-mono-code text-sm font-semibold text-cyan-400">00:00:00</span>
+            </div>
+        </div>
+
+        <!-- Contenido Desplazable del Panel -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-6">
+
+            <!-- Sección: Gestión de Archivos y Proyecto -->
+            <section class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path></svg>
+                    Gestión de Proyecto
+                </h2>
+                <div class="grid grid-cols-1 gap-2.5">
+                    <!-- Botón para cargar JSON -->
+                    <label class="cursor-pointer flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-sm font-medium text-slate-200 transition-colors shadow-sm">
+                        <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                        <span>Cargar Configuración (JSON)</span>
+                        <input type="file" id="file-input" accept=".json" class="hidden">
+                    </label>
+
+                    <!-- Botón para exportar / guardar estado -->
+                    <button id="export-btn" class="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 border border-indigo-400/30 text-sm font-medium text-white transition-colors shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                        <span>Exportar Estado del Proyecto</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Sección: Capas de Ingeniería (Toggles) -->
+            <section class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
+                    Capas de Instalaciones (MEP)
+                </h2>
+
+                <div class="space-y-2.5">
+                    <!-- Estructura del Edificio -->
+                    <label class="flex items-center justify-between p-3 rounded-lg bg-slate-800/60 border border-slate-700/70 cursor-pointer hover:bg-slate-800 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-3.5 h-3.5 rounded-sm bg-slate-400/40 border border-slate-300"></span>
+                            <div>
+                                <div class="text-sm font-medium text-slate-100">Estructura Civil</div>
+                                <div class="text-[11px] text-slate-400">Losas, columnas y ejes (3 niveles)</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-structure" checked class="w-4 h-4 rounded text-slate-400 bg-slate-900 border-slate-600 focus:ring-offset-slate-900">
+                    </label>
+
+                    <!-- Eléctrica -->
+                    <label class="flex items-center justify-between p-3 rounded-lg bg-slate-800/60 border border-amber-500/30 cursor-pointer hover:bg-slate-800 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-3.5 h-3.5 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)]"></span>
+                            <div>
+                                <div class="text-sm font-medium text-amber-300">Instalación Eléctrica</div>
+                                <div class="text-[11px] text-slate-400">Tuberías EMT, cajas de paso y tomas</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-electrical" checked class="w-4 h-4 rounded text-amber-400 bg-slate-900 border-amber-500/50 focus:ring-offset-slate-900">
+                    </label>
+
+                    <!-- Aguas Blancas -->
+                    <label class="flex items-center justify-between p-3 rounded-lg bg-slate-800/60 border border-sky-500/30 cursor-pointer hover:bg-slate-800 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-3.5 h-3.5 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.6)]"></span>
+                            <div>
+                                <div class="text-sm font-medium text-sky-300">Aguas Blancas (Potable)</div>
+                                <div class="text-[11px] text-slate-400">Montante a presión y ramales PVC/Cobre</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-water" checked class="w-4 h-4 rounded text-sky-400 bg-slate-900 border-sky-500/50 focus:ring-offset-slate-900">
+                    </label>
+
+                    <!-- Aguas Negras -->
+                    <label class="flex items-center justify-between p-3 rounded-lg bg-slate-800/60 border border-orange-600/30 cursor-pointer hover:bg-slate-800 transition-colors">
+                        <div class="flex items-center gap-3">
+                            <span class="w-3.5 h-3.5 rounded-full bg-orange-600 shadow-[0_0_8px_rgba(234,88,12,0.6)]"></span>
+                            <div>
+                                <div class="text-sm font-medium text-orange-400">Aguas Negras (Drenaje)</div>
+                                <div class="text-[11px] text-slate-400">Bajante principal y colectores con pendiente</div>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="toggle-sewage" checked class="w-4 h-4 rounded text-orange-500 bg-slate-900 border-orange-600/50 focus:ring-offset-slate-900">
+                    </label>
+                </div>
+            </section>
+
+            <!-- Sección: Vistas de Cámara -->
+            <section class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Control de Cámara</h2>
+                <div class="grid grid-cols-3 gap-2">
+                    <button id="cam-iso" class="py-1.5 px-2 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors">Isométrica</button>
+                    <button id="cam-front" class="py-1.5 px-2 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors">Frontal</button>
+                    <button id="cam-top" class="py-1.5 px-2 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition-colors">Planta</button>
+                </div>
+            </section>
+
+            <!-- Sección: Barra de Progreso de Renderizado -->
+            <section class="space-y-2 bg-slate-950/60 p-3.5 rounded-lg border border-slate-800">
+                <div class="flex justify-between items-center text-xs">
+                    <span id="progress-label" class="text-slate-300 font-medium">Sistema listo</span>
+                    <span id="progress-percent" class="font-mono-code text-cyan-400">100%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-gradient-to-r from-cyan-500 to-indigo-500 transition-all duration-300" style="width: 100%;"></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- Consola de Registro (Logs) -->
+        <div class="h-44 border-t border-slate-800 bg-slate-950 flex flex-col">
+            <div class="px-3.5 py-2 border-b border-slate-800/80 flex items-center justify-between bg-slate-900/50">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Consola de Eventos</span>
+                <button id="clear-logs" class="text-[10px] text-slate-500 hover:text-slate-300 transition-colors">Limpiar</button>
+            </div>
+            <div id="log-console" class="flex-1 overflow-y-auto p-3 font-mono-code text-[11px] space-y-1.5 text-slate-300">
+                <!-- Los mensajes se insertan dinámicamente aquí -->
+            </div>
+        </div>
+    </aside>
+
+    <!-- Área Principal del Lienzo 3D -->
+    <main class="flex-1 relative bg-slate-950 overflow-hidden">
+        <!-- Contenedor Three.js -->
+        
+        <!-- Resumen Presupuestario 1 Torre (presupuesto1.xlsx) -->
+        <div class="absolute top-4 left-4 z-10 bg-slate-900/85 backdrop-blur-md border border-slate-700/70 rounded-xl px-4 py-3 shadow-2xl text-xs space-y-1.5 max-w-sm">
+            <div class="flex items-center justify-between gap-4">
+                <span class="font-semibold text-white">Torre 1 (16 Aptos · PB+3)</span>
+                <span class="font-mono-code text-[11px] text-amber-300">IVA 16%</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 font-mono-code text-[11px]">
+                <span class="text-slate-400">Subtotal base:</span><span class="text-right text-slate-100">$1,242,789.11</span>
+                <span class="text-slate-400">Total base (+16%):</span><span class="text-right text-emerald-300">$1,441,635.37</span>
+                <span class="text-slate-400">Ajuste #14 (880m):</span><span class="text-right text-rose-300">+$2,006.40</span>
+                <span class="text-slate-400">Total ajustado (+16%):</span><span class="text-right text-cyan-300">$1,443,962.79</span>
+            </div>
+            <div class="text-[10px] text-slate-400 border-t border-slate-800 pt-1">
+                Alertas: 1 bomba (falta dúplex), 80m THW #14, 144×1P 30A
+            </div>
+        </div>
+
+        <div id="canvas-container"></div>
+
+        <!-- Etiqueta flotante de controles -->
+        <div class="absolute bottom-4 right-4 bg-slate-900/80 backdrop-blur-md border border-slate-700/60 px-4 py-2 rounded-lg text-xs text-slate-300 pointer-events-none flex items-center gap-4 shadow-xl">
+            <span><strong class="text-white">Click Izq + Arrastrar:</strong> Rotar</span>
+            <span class="text-slate-600">|</span>
+            <span><strong class="text-white">Rueda:</strong> Zoom</span>
+            <span class="text-slate-600">|</span>
+            <span><strong class="text-white">Click Der:</strong> Desplazar</span>
+        </div>
+
+        <!-- Notificación flotante (reemplaza alert()) -->
+        <div id="toast-notification" class="absolute top-4 right-4 bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-lg shadow-2xl text-sm flex items-center gap-2 transition-all duration-300 opacity-0 translate-y-[-10px] pointer-events-none">
+            <span id="toast-icon" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toast-text">Mensaje</span>
+        </div>
+    </main>
+
+    <script>
+        /**
+         * Variables globales y estado del proyecto
+         */
+        let scene, camera, renderer, controls;
+        let groups = {
+            structure: new THREE.Group(),
+            electrical: new THREE.Group(),
+            water: new THREE.Group(),
+            sewage: new THREE.Group()
+        };
+
+        let projectState = {
+            name: "Ambrosio I - Torre 1 (PB + 3 Pisos, 16 Aptos)",
+            floors: 4, // PB + 3 pisos = 4 niveles
+            apartmentsPerFloor: 4,
+            totalApartments: 16,
+            floorHeight: 3.2,
+            width: 24,
+            depth: 12,
+            budget: {
+                source: "presupuesto1.xlsx",
+                subtotalBase: 1242789.11,
+                ivaRate: 0.16,
+                totalBaseWithIva: 1441635.37,
+                cable14DeficitMeters: 880,
+                cable14UnitPrice: 2.28,
+                cable14Adjustment: 2006.40,
+                subtotalAdjusted: 1244795.51,
+                totalAdjustedWithIva: 1443962.79,
+                pumpsInBudget: 1,
+                pumpsRecommended: 2,
+                breakers1P30A: 144,
+                panels24Circ: 16,
+                wcUnits: 32,
+                lavatoryUnits: 32,
+                showerUnits: 32,
+                laundryTubUnits: 16
+            },
+            layers: {
+                structure: true,
+                electrical: true,
+                water: true,
+                sewage: true
+            },
+            lastModified: new Date().toISOString()
+        };
+
+        let sessionStartTime = Date.now();
+        let timerInterval = null;
+
+        /**
+         * Utilidades de UI: Consola de logs, notificaciones y barra de progreso
+         */
+        function addLog(message, type = 'info') {
+            const consoleEl = document.getElementById('log-console');
+            const time = new Date().toLocaleTimeString('es-VE', { hour12: false });
+            const entry = document.createElement('div');
+            
+            let colorClass = 'text-slate-300';
+            if (type === 'success') colorClass = 'text-emerald-400';
+            if (type === 'warning') colorClass = 'text-amber-400';
+            if (type === 'error') colorClass = 'text-rose-400';
+            if (type === 'system') colorClass = 'text-cyan-400';
+
+            entry.innerHTML = `<span class="text-slate-500">[${time}]</span> <span class="${colorClass}">${message}</span>`;
+            consoleEl.appendChild(entry);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast-notification');
+            const text = document.getElementById('toast-text');
+            const icon = document.getElementById('toast-icon');
+
+            text.textContent = message;
+            icon.className = `w-2 h-2 rounded-full ${isError ? 'bg-rose-400' : 'bg-emerald-400'}`;
+
+            toast.classList.remove('opacity-0', 'translate-y-[-10px]');
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-[-10px]');
+            }, 3000);
+        }
+
+        function animateProgress(label, durationMs = 600, callback = null) {
+            const bar = document.getElementById('progress-bar');
+            const percentEl = document.getElementById('progress-percent');
+            const labelEl = document.getElementById('progress-label');
+
+            labelEl.textContent = label;
+            bar.style.transition = 'none';
+            bar.style.width = '0%';
+            percentEl.textContent = '0%';
+
+            setTimeout(() => {
+                bar.style.transition = `width ${durationMs}ms ease-out`;
+                bar.style.width = '100%';
+                
+                let start = Date.now();
+                const tick = () => {
+                    let elapsed = Date.now() - start;
+                    let pct = Math.min(100, Math.round((elapsed / durationMs) * 100));
+                    percentEl.textContent = pct + '%';
+                    if (elapsed < durationMs) {
+                        requestAnimationFrame(tick);
+                    } else {
+                        labelEl.textContent = 'Sistema listo';
+                        if (callback) callback();
+                    }
+                };
+                requestAnimationFrame(tick);
+            }, 30);
+        }
+
+        function startLiveTimer() {
+            const timerEl = document.getElementById('live-timer');
+            timerInterval = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - sessionStartTime) / 1000);
+                const hrs = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+                const mins = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+                const secs = String(elapsed % 60).padStart(2, '0');
+                timerEl.textContent = `${hrs}:${mins}:${secs}`;
+            }, 1000);
+        }
+
+        /**
+         * Ayudante geométrico para crear tuberías entre dos puntos (Vector3)
+         */
+        function createPipeSegment(p1, p2, radius, material) {
+            const direction = new THREE.Vector3().subVectors(p2, p1);
+            const length = direction.length();
+            if (length === 0.001) return new THREE.Mesh();
+
+            const geometry = new THREE.CylinderGeometry(radius, radius, length, 12);
+            const mesh = new THREE.Mesh(geometry, material);
+
+            // Posicionar en el punto medio
+            mesh.position.copy(p1).add(p2).multiplyScalar(0.5);
+            // Orientar hacia el vector de dirección
+            mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.clone().normalize());
+            return mesh;
+        }
+
+        function createElbow(point, radius, material) {
+            const geo = new THREE.SphereGeometry(radius * 1.15, 10, 10);
+            const mesh = new THREE.Mesh(geo, material);
+            mesh.position.copy(point);
+            return mesh;
+        }
+
+        /**
+         * Construcción de la Estructura Civil (3 niveles semitransparentes)
+         */
+        
+        /**
+         * Construcción de Fachada Arquitectónica 3D (según PDF: dos alas simétricas,
+         * franjas azules con anillo central, paño ladrillo, ventanas y núcleo de escaleras)
+         */
+        function buildFacadeArchitecture() {
+            const { floors, floorHeight, width, depth } = projectState;
+            groups.structure.add(createFacadeGroup(floors, floorHeight, width, depth));
+        }
+
+        function createFacadeGroup(floors, floorHeight, width, depth) {
+            const facadeGroup = new THREE.Group();
+            const totalH = floors * floorHeight;
+            const zFront = depth / 2 + 0.14;
+
+            // Materiales inspirados en el PDF
+            const matGrayWall = new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.75, metalness: 0.05 });
+            const matBlueTrim = new THREE.MeshStandardMaterial({ color: 0x155e96, roughness: 0.4, metalness: 0.15 });
+            const matBrickPanel = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9, metalness: 0.0 });
+            const matGlass = new THREE.MeshPhysicalMaterial({ color: 0x60a5fa, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 });
+            const matSill = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+            const matLattice = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7 });
+            const matPlinth = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.8 });
+            const matCurb = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
+            const matRail = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5, transparent: true, opacity: 0.7 });
+
+            // Zócalo y bordillo inferior
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(width + 0.4, 0.55, 0.45), matPlinth);
+            plinth.position.set(0, 0.275, zFront);
+            facadeGroup.add(plinth);
+
+            const curb = new THREE.Mesh(new THREE.BoxGeometry(width + 1.2, 0.28, 0.8), matCurb);
+            curb.position.set(0, -0.14, zFront + 0.1);
+            facadeGroup.add(curb);
+
+            // Núcleo central de escaleras y pasillos (4 niveles)
+            const coreW = width * 0.18;
+            const coreBack = new THREE.Mesh(
+                new THREE.BoxGeometry(coreW, totalH, 0.12),
+                new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.85, transparent: true, opacity: 0.55 })
+            );
+            coreBack.position.set(0, totalH / 2, zFront - 0.35);
+            facadeGroup.add(coreBack);
+
+            // Barandas horizontales en núcleo central
+            for (let i = 1; i <= floors; i++) {
+                const yRail = i * floorHeight - 0.95;
+                const rail = new THREE.Mesh(new THREE.BoxGeometry(coreW - 0.2, 0.08, 0.12), matRail);
+                rail.position.set(0, yRail, zFront - 0.05);
+                facadeGroup.add(rail);
+            }
+
+            // Dos bloques simétricos (izquierdo y derecho)
+            const wingW = (width - coreW) / 2;
+            const wingCenters = [-(coreW / 2 + wingW / 2), (coreW / 2 + wingW / 2)];
+
+            wingCenters.forEach((cx) => {
+                // Muro base gris del ala
+                const wingWall = new THREE.Mesh(new THREE.BoxGeometry(wingW, totalH, 0.22), matGrayWall);
+                wingWall.position.set(cx, totalH / 2, zFront - 0.05);
+                facadeGroup.add(wingWall);
+
+                // Paño central con textura de ladrillo claro
+                const bandW = wingW * 0.34;
+                const brickBand = new THREE.Mesh(new THREE.BoxGeometry(bandW, totalH - 0.55, 0.28), matBrickPanel);
+                brickBand.position.set(cx, totalH / 2 + 0.25, zFront + 0.02);
+                facadeGroup.add(brickBand);
+
+                // Marcos verticales azules laterales del paño central
+                const trimThick = 0.26;
+                const leftTrim = new THREE.Mesh(new THREE.BoxGeometry(trimThick, totalH - 0.3, 0.34), matBlueTrim);
+                leftTrim.position.set(cx - bandW / 2 - trimThick / 2 + 0.05, totalH / 2 + 0.1, zFront + 0.05);
+                facadeGroup.add(leftTrim);
+
+                const rightTrim = new THREE.Mesh(new THREE.BoxGeometry(trimThick, totalH - 0.3, 0.34), matBlueTrim);
+                rightTrim.position.set(cx + bandW / 2 + trimThick / 2 - 0.05, totalH / 2 + 0.1, zFront + 0.05);
+                facadeGroup.add(rightTrim);
+
+                // Remate superior tipo frontón/aguja azul
+                const gableGeo = new THREE.CylinderGeometry(0.01, (bandW + trimThick * 2) * 0.58, 0.9, 4);
+                gableGeo.rotateY(Math.PI / 4);
+                const gable = new THREE.Mesh(gableGeo, matBlueTrim);
+                gable.scale.set(1, 0.75, 0.35);
+                gable.position.set(cx, totalH + 0.15, zFront + 0.05);
+                facadeGroup.add(gable);
+
+                // Anillo azul central (entre piso 1 y 2) + travesaños horizontales
+                const ringY = floorHeight * 1.95;
+                const ringRadius = Math.min(bandW * 0.58, 1.35);
+                const ringGeo = new THREE.TorusGeometry(ringRadius, 0.22, 14, 32);
+                const ring = new THREE.Mesh(ringGeo, matBlueTrim);
+                ring.position.set(cx, ringY, zFront + 0.16);
+                facadeGroup.add(ring);
+
+                const crossBar = new THREE.Mesh(new THREE.BoxGeometry(bandW + trimThick * 2, 0.28, 0.32), matBlueTrim);
+                crossBar.position.set(cx, ringY, zFront + 0.08);
+                facadeGroup.add(crossBar);
+
+                // Franjas decorativas exteriores (celosía/rejilla)
+                const latW = wingW * 0.11;
+                [-1, 1].forEach((side) => {
+                    const lx = cx + side * (wingW / 2 - latW / 2 - 0.35);
+                    for (let i = 0; i < floors; i++) {
+                        const yLat = i * floorHeight + floorHeight * 0.55;
+                        const latBox = new THREE.Mesh(new THREE.BoxGeometry(latW, floorHeight * 0.68, 0.26), matLattice);
+                        latBox.position.set(lx, yLat, zFront + 0.03);
+                        facadeGroup.add(latBox);
+                    }
+                });
+
+                // Ventanas por nivel (2 por ala en cada uno de los 4 pisos)
+                const winOffset = bandW / 2 + (wingW / 2 - bandW / 2) * 0.44;
+                for (let i = 0; i < floors; i++) {
+                    const yWin = i * floorHeight + floorHeight * 0.55;
+                    [-1, 1].forEach((side) => {
+                        const wx = cx + side * winOffset;
+                        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.65, 0.24), matSill);
+                        frame.position.set(wx, yWin, zFront + 0.03);
+                        facadeGroup.add(frame);
+
+                        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.38, 0.28), matGlass);
+                        glass.position.set(wx, yWin, zFront + 0.05);
+                        facadeGroup.add(glass);
+
+                        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.16, 0.38), matSill);
+                        sill.position.set(wx, yWin - 0.88, zFront + 0.1);
+                        facadeGroup.add(sill);
+                    });
+                }
+            });
+
+            return facadeGroup;
+        }
+
+        function buildStructure() {
+            const { floors, floorHeight, width, depth } = projectState;
+            groups.structure.clear();
+
+            const slabMat = new THREE.MeshPhysicalMaterial({
+                color: 0x334155,
+                transparent: true,
+                opacity: 0.25,
+                roughness: 0.7,
+                metalness: 0.1,
+                side: THREE.DoubleSide
+            });
+
+            const edgeMat = new THREE.LineBasicMaterial({
+                color: 0x94a3b8,
+                transparent: true,
+                opacity: 0.6
+            });
+
+            const colMat = new THREE.MeshStandardMaterial({
+                color: 0x64748b,
+                transparent: true,
+                opacity: 0.45,
+                roughness: 0.5
+            });
+
+            // Losas (Piso 0, 1, 2 y Azotea 3)
+            for (let i = 0; i <= floors; i++) {
+                const y = i * floorHeight;
+                const slabGeo = new THREE.BoxGeometry(width, 0.2, depth);
+                const slab = new THREE.Mesh(slabGeo, slabMat);
+                slab.position.set(0, y, 0);
+                groups.structure.add(slab);
+
+                // Contorno wireframe de cada losa
+                const edges = new THREE.EdgesGeometry(slabGeo);
+                const line = new THREE.LineSegments(edges, edgeMat);
+                line.position.set(0, y, 0);
+                groups.structure.add(line);
+            }
+
+            // Columnas perimetrales y centrales
+            const colX = [-width/2 + 0.3, 0, width/2 - 0.3];
+            const colZ = [-depth/2 + 0.3, depth/2 - 0.3];
+            const totalHeight = floors * floorHeight;
+            const colGeo = new THREE.BoxGeometry(0.4, totalHeight, 0.4);
+
+            colX.forEach(x => {
+                colZ.forEach(z => {
+                    const col = new THREE.Mesh(colGeo, colMat);
+                    col.position.set(x, totalHeight / 2, z);
+                    groups.structure.add(col);
+                });
+            });
+
+            // Divisiones de 4 apartamentos por nivel (PB + 3 pisos)
+            const bayMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 });
+            for (let i = 0; i < floors; i++) {
+                const y = i * floorHeight + floorHeight / 2;
+                [-width/4, 0, width/4].forEach(bx => {
+                    const divGeo = new THREE.BoxGeometry(0.12, floorHeight - 0.25, depth - 0.4);
+                    const edges = new THREE.EdgesGeometry(divGeo);
+                    const line = new THREE.LineSegments(edges, bayMat);
+                    line.position.set(bx, y, 0);
+                    groups.structure.add(line);
+                });
+            }
+            groups.structure.add(createFacadeGroup(floors, floorHeight, width, depth));
+            addLog('Estructura PB + 3 pisos (16 aptos) generada.', 'info');
+        }
+
+        /**
+         * Construcción de la Red Eléctrica (Amarillo)
+         */
+        function buildElectricalNetwork() {
+            const { floors, floorHeight, width, depth } = projectState;
+            groups.electrical.clear();
+
+            const matConduit = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.2 });
+            const matBox = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.4 });
+            const r = 0.06;
+
+            // Montante vertical principal de electricidad (lado derecho)
+            const riserX = width / 2 - 1.2;
+            const riserZ = -depth / 2 + 1.2;
+            const pStart = new THREE.Vector3(riserX, 0.1, riserZ);
+            const pTop = new THREE.Vector3(riserX, floors * floorHeight - 0.4, riserZ);
+            groups.electrical.add(createPipeSegment(pStart, pTop, 0.09, matConduit));
+
+            // Tablero principal en Planta Baja
+            const mainPanel = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.3), matBox);
+            mainPanel.position.set(riserX, 1.5, riserZ);
+            groups.electrical.add(mainPanel);
+
+            // Circuitos por cada nivel
+            for (let i = 0; i < floors; i++) {
+                const yCeiling = (i + 1) * floorHeight - 0.25;
+                const yOutlet = i * floorHeight + 0.5;
+
+                // Subtablero del piso
+                const box = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.6, 0.25), matBox);
+                box.position.set(riserX, i * floorHeight + 1.5, riserZ);
+                groups.electrical.add(box);
+
+                // Alimentación a luminarias del techo
+                const pA = new THREE.Vector3(riserX, yCeiling, riserZ);
+                const pB = new THREE.Vector3(-width/2 + 2.5, yCeiling, riserZ);
+                groups.electrical.add(createPipeSegment(pA, pB, r, matConduit));
+                groups.electrical.add(createElbow(pA, r, matConduit));
+
+                // Ramales hacia el frente
+                [-width/3, 0, width/4].forEach(lx => {
+                    const pBranchStart = new THREE.Vector3(lx, yCeiling, riserZ);
+                    const pBranchEnd = new THREE.Vector3(lx, yCeiling, depth/2 - 1.8);
+                    groups.electrical.add(createPipeSegment(pBranchStart, pBranchEnd, r * 0.8, matConduit));
+
+                    // Caja octogonal / Luminaria
+                    const junction = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.15, 0.35), matBox);
+                    junction.position.set(lx, yCeiling - 0.05, 0);
+                    groups.electrical.add(junction);
+
+                    // Bajada a tomacorriente
+                    const pDown = new THREE.Vector3(lx, yOutlet, depth/2 - 1.8);
+                    groups.electrical.add(createPipeSegment(pBranchEnd, pDown, r * 0.7, matConduit));
+                    groups.electrical.add(createElbow(pBranchEnd, r * 0.8, matConduit));
+
+                    const outlet = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.15), matBox);
+                    outlet.position.copy(pDown);
+                    groups.electrical.add(outlet);
+                });
+            }
+
+            addLog('Capa Instalación Eléctrica renderizada.', 'warning');
+        }
+
+        /**
+         * Construcción de la Red de Aguas Blancas / Potable (Azul)
+         */
+        function buildWaterNetwork() {
+            const { floors, floorHeight, width, depth } = projectState;
+            groups.water.clear();
+
+            const matWater = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.3 });
+            const matTank = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, transparent: true, opacity: 0.85 });
+            const rMain = 0.11;
+            const rBranch = 0.065;
+
+            // Tanque elevado en la azotea
+            const riserX = -width / 2 + 1.5;
+            const riserZ = -depth / 2 + 1.5;
+            const tankGeo = new THREE.CylinderGeometry(1.4, 1.4, 2.2, 20);
+            const tank = new THREE.Mesh(tankGeo, matTank);
+            tank.position.set(riserX, floors * floorHeight + 1.2, riserZ);
+            groups.water.add(tank);
+
+            // Montante vertical presurizada
+            const pBottom = new THREE.Vector3(riserX, 0.2, riserZ);
+            const pTop = new THREE.Vector3(riserX, floors * floorHeight + 0.3, riserZ);
+            groups.water.add(createPipeSegment(pBottom, pTop, rMain, matWater));
+
+            // Línea de alimentación externa en planta baja
+            const pStreet = new THREE.Vector3(riserX, 0.2, depth / 2 + 1.5);
+            groups.water.add(createPipeSegment(pStreet, pBottom, rMain, matWater));
+            groups.water.add(createElbow(pBottom, rMain, matWater));
+
+            // Ramales de distribución por piso
+            for (let i = 0; i < floors; i++) {
+                const yDist = i * floorHeight + 0.35;
+                const pStart = new THREE.Vector3(riserX, yDist, riserZ);
+                const pMid = new THREE.Vector3(0.5, yDist, riserZ);
+                groups.water.add(createPipeSegment(pStart, pMid, rBranch, matWater));
+
+                // Conexiones a baños y cocinas
+                [-2.5, 0.5].forEach(bx => {
+                    const p1 = new THREE.Vector3(bx, yDist, riserZ);
+                    const p2 = new THREE.Vector3(bx, yDist, 1.5);
+                    const pTap = new THREE.Vector3(bx, yDist + 0.85, 1.5); // Llave/Ducha
+                    groups.water.add(createPipeSegment(p1, p2, rBranch * 0.8, matWater));
+                    groups.water.add(createPipeSegment(p2, pTap, rBranch * 0.7, matWater));
+                    groups.water.add(createElbow(p2, rBranch * 0.8, matWater));
+                });
+            }
+
+            // Marcador de bomba de respaldo recomendada (alerta presupuestaria: solo 1 en presupuesto1.xlsx)
+            const backupPumpMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x881337, roughness: 0.35 });
+            const pumpGeo = new THREE.BoxGeometry(0.9, 0.7, 0.9);
+            const pump1 = new THREE.Mesh(pumpGeo, new THREE.MeshStandardMaterial({ color: 0x0ea5e9 }));
+            pump1.position.set(riserX, 0.55, riserZ + 1.2);
+            const pump2 = new THREE.Mesh(pumpGeo, backupPumpMat);
+            pump2.position.set(riserX + 1.2, 0.55, riserZ + 1.2);
+            groups.water.add(pump1, pump2);
+            addLog('Capa Aguas Blancas cargada (1 bomba base + 1 respaldo faltante).', 'warning');
+        }
+
+        /**
+         * Construcción de la Red de Aguas Negras / Drenaje (Naranja oscuro / Marrón)
+         */
+        function buildSewageNetwork() {
+            const { floors, floorHeight, width, depth } = projectState;
+            groups.sewage.clear();
+
+            const matSewage = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.5, metalness: 0.1 });
+            const rStack = 0.17; // Bajante más grueso (4"-6")
+            const rBranch = 0.11;
+
+            // Bajante principal vertical (ligeramente desplazada del agua blanca)
+            const stackX = -width / 2 + 2.4;
+            const stackZ = -depth / 2 + 1.5;
+
+            const pTopVent = new THREE.Vector3(stackX, floors * floorHeight + 0.9, stackZ); // Tubo de ventilación
+            const pBase = new THREE.Vector3(stackX, -0.35, stackZ);
+            groups.sewage.add(createPipeSegment(pBase, pTopVent, rStack, matSewage));
+
+            // Colector principal subterráneo con pendiente hacia la calle
+            const pSewerOut = new THREE.Vector3(stackX, -0.65, depth / 2 + 2.2);
+            groups.sewage.add(createPipeSegment(pBase, pSewerOut, rStack * 1.1, matSewage));
+            groups.sewage.add(createElbow(pBase, rStack, matSewage));
+
+            // Colectores horizontales con pendiente de 2% por cada nivel
+            for (let i = 0; i < floors; i++) {
+                const yConn = i * floorHeight - 0.35; // Suspendido bajo losa (excepto PB)
+                const yTarget = i === 0 ? -0.35 : yConn;
+                const pJunction = new THREE.Vector3(stackX, yTarget, stackZ);
+
+                // Ramal con ligera pendiente (y + 0.22 hacia el punto más lejano)
+                const pFar = new THREE.Vector3(0.8, yTarget + 0.22, 1.5);
+                const pMid = new THREE.Vector3(0.8, yTarget + 0.12, stackZ);
+
+                groups.sewage.add(createPipeSegment(pJunction, pMid, rBranch, matSewage));
+                groups.sewage.add(createPipeSegment(pMid, pFar, rBranch, matSewage));
+                groups.sewage.add(createElbow(pMid, rBranch, matSewage));
+
+                // Bajantes de drenaje de sanitarios
+                [-2.2, 0.8].forEach((sx, idx) => {
+                    const ySlope = yTarget + 0.12 + (idx * 0.05);
+                    const pDropBottom = new THREE.Vector3(sx, ySlope, 1.5);
+                    const pDropTop = new THREE.Vector3(sx, i * floorHeight + 0.15, 1.5);
+                    groups.sewage.add(createPipeSegment(pDropBottom, pDropTop, rBranch * 0.85, matSewage));
+                    groups.sewage.add(createElbow(pDropBottom, rBranch * 0.85, matSewage));
+                });
+            }
+
+            addLog('Capa Aguas Negras (Drenaje con pendiente) cargada.', 'info');
+        }
+
+        /**
+         * Inicialización del motor 3D Three.js
+         */
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            addLog('Inicializando motor 3D Three.js...', 'system');
+
+            // Escena
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b1120);
+            scene.fog = new THREE.FogExp2(0x0b1120, 0.014);
+
+            // Cámara
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 200);
+            camera.position.set(22, 15, 22);
+
+            // Renderizador
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Controles orbitales
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.target.set(0, projectState.floors * projectState.floorHeight / 2, 0);
+            controls.maxPolarAngle = Math.PI / 2 + 0.08;
+
+            // Iluminación suave y balanceada
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambientLight);
+
+            const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.85);
+            dirLight1.position.set(18, 28, 15);
+            scene.add(dirLight1);
+
+            const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.35);
+            dirLight2.position.set(-18, 12, -15);
+            scene.add(dirLight2);
+
+            // Rejilla de referencia (GridHelper)
+            const grid = new THREE.GridHelper(40, 40, 0x334155, 0x1e293b);
+            grid.position.y = -0.7;
+            scene.add(grid);
+
+            // Añadir grupos a la escena
+            scene.add(groups.structure);
+            scene.add(groups.electrical);
+            scene.add(groups.water);
+            scene.add(groups.sewage);
+
+            // Generar modelos
+            rebuildAll();
+
+            // Redimensionamiento responsivo
+            window.addEventListener('resize', onWindowResize);
+
+            // Iniciar bucle de renderizado
+            animate();
+            addLog('Motor 3D iniciado correctamente.', 'success');
+        }
+
+        function rebuildAll() {
+            animateProgress('Generando modelo MEP 3D...', 550, () => {
+                buildStructure();
+                buildElectricalNetwork();
+                buildWaterNetwork();
+                buildSewageNetwork();
+                applyLayerVisibility();
+            });
+        }
+
+        function applyLayerVisibility() {
+            groups.structure.visible = projectState.layers.structure;
+            groups.electrical.visible = projectState.layers.electrical;
+            groups.water.visible = projectState.layers.water;
+            groups.sewage.visible = projectState.layers.sewage;
+
+            document.getElementById('toggle-structure').checked = projectState.layers.structure;
+            document.getElementById('toggle-electrical').checked = projectState.layers.electrical;
+            document.getElementById('toggle-water').checked = projectState.layers.water;
+            document.getElementById('toggle-sewage').checked = projectState.layers.sewage;
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * Configuración de eventos de la interfaz de usuario
+         */
+        function setupUIEvents() {
+            // Checkboxes de capas
+            const toggles = [
+                { id: 'toggle-structure', key: 'structure', name: 'Estructura Civil' },
+                { id: 'toggle-electrical', key: 'electrical', name: 'Instalación Eléctrica' },
+                { id: 'toggle-water', key: 'water', name: 'Aguas Blancas' },
+                { id: 'toggle-sewage', key: 'sewage', name: 'Aguas Negras' }
+            ];
+
+            toggles.forEach(t => {
+                document.getElementById(t.id).addEventListener('change', (e) => {
+                    projectState.layers[t.key] = e.target.checked;
+                    groups[t.key].visible = e.target.checked;
+                    addLog(`Capa ${t.name}: ${e.target.checked ? 'Visible' : 'Oculta'}.`, 'info');
+                });
+            });
+
+            // Botones de cámara
+            document.getElementById('cam-iso').addEventListener('click', () => {
+                camera.position.set(22, 15, 22);
+                controls.target.set(0, projectState.floors * projectState.floorHeight / 2, 0);
+                addLog('Vista de cámara: Isométrica.', 'info');
+            });
+            document.getElementById('cam-front').addEventListener('click', () => {
+                camera.position.set(0, projectState.floors * projectState.floorHeight / 2 + 1, 28);
+                controls.target.set(0, projectState.floors * projectState.floorHeight / 2, 0);
+                addLog('Vista de cámara: Frontal.', 'info');
+            });
+            document.getElementById('cam-top').addEventListener('click', () => {
+                camera.position.set(0, 32, 0.1);
+                controls.target.set(0, 0, 0);
+                addLog('Vista de cámara: Planta.', 'info');
+            });
+
+            // Cargar archivo JSON
+            document.getElementById('file-input').addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const data = JSON.parse(ev.target.result);
+                        projectState = { ...projectState, ...data };
+                        if (data.layers) {
+                            projectState.layers = { ...projectState.layers, ...data.layers };
+                        }
+                        addLog(`Archivo cargado: ${file.name}`, 'success');
+                        showToast(`Proyecto "${file.name}" cargado`);
+                        rebuildAll();
+                    } catch (err) {
+                        addLog(`Error al leer JSON: ${err.message}`, 'error');
+                        showToast('Archivo JSON inválido', true);
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            // Exportar estado del proyecto
+            document.getElementById('export-btn').addEventListener('click', () => {
+                projectState.lastModified = new Date().toISOString();
+                const blob = new Blob([JSON.stringify(projectState, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `proyecto_mep_${Date.now()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+                addLog('Estado del proyecto exportado como JSON.', 'success');
+                showToast('Configuración exportada correctamente');
+            });
+
+            // Limpiar consola
+            document.getElementById('clear-logs').addEventListener('click', () => {
+                document.getElementById('log-console').innerHTML = '';
+                addLog('Consola limpiada.', 'system');
+            });
+        }
+
+        // Inicio de la aplicación cuando carga la ventana
+        window.onload = () => {
+            startLiveTimer();
+            setupUIEvents();
+            init3D();
+        };
+    </script>
+</body>
+</html>
